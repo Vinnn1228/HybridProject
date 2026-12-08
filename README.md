@@ -179,3 +179,7 @@ Masyarakat kota modern sering mengalami kesulitan mencari teknisi rumah tangga (
 1.  **Integrasi Backend & API Server:** Mengganti berkas `data.ts` dengan panggilan ke RESTful API atau GraphQL menggunakan layanan basis data nyata misal: Firebase atau Supabase
 2.  **Sistem Pembayaran Daring (Payment Gateway):** Menghubungkan tombol "Book Service" dengan layanan pembayaran seperti Midtrans atau Stripe agar pengguna dapat membayar via dompet digital (OVO/GoPay) dan transfer bank.
 3.  **Real-Time Tracking & Chat:** Menyediakan antarmuka percakapan (_chat_) antara teknisi dengan pengguna dalam aplikasi, serta fitur pelacakan lokasi berbasis GPS untuk memastikan teknisi sedang dalam perjalanan.
+
+Testing Account:
+Username: beresin@gmail.com
+Password: beresinaja123
