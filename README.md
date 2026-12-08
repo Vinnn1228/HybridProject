@@ -183,3 +183,6 @@ Masyarakat kota modern sering mengalami kesulitan mencari teknisi rumah tangga (
 Testing Account:
 Username: beresin@gmail.com
 Password: beresinaja123
+
+Drive:
+https://drive.google.com/file/d/1sCr9CUNoJjvnccU2E5eH0q0qvjWa45hH/view?usp=sharing
