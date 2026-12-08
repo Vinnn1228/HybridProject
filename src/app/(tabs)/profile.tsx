@@ -1,4 +1,5 @@
 import { Palette } from "@/constants/palette";
+import { clearSession } from "@/utils/sessions";
 import {
   Ionicons,
   type IoniconsIconName,
@@ -55,8 +56,8 @@ const MenuItem = ({
 
 // Main Screen
 export default function ProfileScreen() {
-  // Log Out Function
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    await clearSession();
     router.replace("/(auth)/login");
   };
 

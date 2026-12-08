@@ -1,10 +1,19 @@
 ﻿import { AlertBox } from "@/components/AlertBox";
 import { CustomInput } from "@/components/CustomInput";
 import { PrimaryButton } from "@/components/PrimaryButton";
+import { auth, db } from "@/config/firebase";
 import { Palette } from "@/constants/palette";
+import { logSessionEvent } from "@/utils/sessions";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@react-native-vector-icons/ionicons";
-import { Link, router } from "expo-router";
+import { router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import {
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  updateProfile,
+} from "firebase/auth";
+import { doc, setDoc } from "firebase/firestore";
 import { useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -19,18 +28,46 @@ import { SafeAreaView } from "react-native-safe-area-context";
 export default function LoginScreen() {
   const [isSignUp, setIsSignUp] = useState(false);
   const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
 
-  const handleSubmit = () => {
+  const getAuthErrorMessage = (code: string) => {
+    switch (code) {
+      case "auth/invalid-email":
+        return "Please enter a valid email address.";
+      case "auth/user-not-found":
+      case "auth/wrong-password":
+      case "auth/invalid-credential":
+        return "Invalid email or password.";
+      case "auth/email-already-in-use":
+        return "This email is already registered. Please sign in.";
+      case "auth/weak-password":
+        return "Password must be at least 6 characters.";
+      case "auth/too-many-requests":
+        return "Too many failed attempts. Please try again later.";
+      default:
+        return "Authentication failed. Please try again.";
+    }
+  };
+
+  const handleSubmit = async () => {
+    if (isLoading) return;
+
     setErrorMessage("");
     setSuccessMessage("");
-    const cleanUsername = username.trim();
+    const cleanName = username.trim();
+    const cleanEmail = email.trim().toLowerCase();
 
-    if (!cleanUsername || !password) {
-      setErrorMessage("Please fill in both username and password.");
+    if (!cleanEmail || !password || (isSignUp && !cleanName)) {
+      setErrorMessage(
+        isSignUp
+          ? "Please fill in your name, email, and password."
+          : "Please fill in both email and password.",
+      );
       return;
     }
 
@@ -39,17 +76,56 @@ export default function LoginScreen() {
       return;
     }
 
-    if (isSignUp) {
-      setSuccessMessage(
-        `Account created for ${cleanUsername}! Please sign in.`,
-      );
-      setIsSignUp(false);
-      setPassword("");
-    } else {
-      setSuccessMessage(`Welcome back, ${cleanUsername}!`);
-      setTimeout(() => {
+    setIsLoading(true);
+
+    try {
+      if (isSignUp) {
+        const userCredential = await createUserWithEmailAndPassword(
+          auth,
+          cleanEmail,
+          password,
+        );
+
+        await updateProfile(userCredential.user, {
+          displayName: cleanName,
+        });
+
+        await setDoc(doc(db, "users", userCredential.user.uid), {
+          name: cleanName,
+          email: cleanEmail,
+          phone: "",
+          createdAt: new Date().toISOString(),
+        });
+
+        setSuccessMessage(`Account created for ${cleanName}! Please sign in.`);
+        setIsSignUp(false);
+        setPassword("");
+      } else {
+        const userCredential = await signInWithEmailAndPassword(
+          auth,
+          cleanEmail,
+          password,
+        );
+        const displayName =
+          userCredential.user.displayName || cleanEmail.split("@")[0];
+
+        await logSessionEvent(
+          userCredential.user.uid,
+          userCredential.user.email,
+          "LOGIN",
+        );
+
+        await AsyncStorage.setItem(
+          "session_login_message",
+          `Login berhasil! Selamat datang, ${displayName}.`,
+        );
+
         router.replace("/(tabs)");
-      }, 700);
+      }
+    } catch (error: any) {
+      setErrorMessage(getAuthErrorMessage(error?.code || ""));
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -84,8 +160,8 @@ export default function LoginScreen() {
             </Text>
             <Text className="text-sm text-mutedOlive text-center leading-5 px-3">
               {isSignUp
-                ? "Sign up with your username and password."
-                : "Enter your credentials to continue."}
+                ? "Sign up with your name, email, and password."
+                : "Enter your email and password to continue."}
             </Text>
           </View>
 
@@ -126,14 +202,29 @@ export default function LoginScreen() {
             <AlertBox type="error" message={errorMessage} />
             <AlertBox type="success" message={successMessage} />
 
+            {isSignUp && (
+              <CustomInput
+                label="Username"
+                placeholder="Enter your full name"
+                value={username}
+                onChangeText={(text) => {
+                  setUsername(text);
+                  if (errorMessage) setErrorMessage("");
+                }}
+                autoCapitalize="words"
+                returnKeyType="next"
+              />
+            )}
+
             <CustomInput
-              label="Username"
-              placeholder="Enter your username"
-              value={username}
+              label="Email"
+              placeholder="Enter your email"
+              value={email}
               onChangeText={(text) => {
-                setUsername(text);
+                setEmail(text);
                 if (errorMessage) setErrorMessage("");
               }}
+              keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}
               returnKeyType="next"
@@ -169,16 +260,16 @@ export default function LoginScreen() {
               }
             />
 
-            {!isSignUp ? (
-              <View className="items-end mb-5">
-                <Link href="/" asChild></Link>
-              </View>
-            ) : (
-              <View className="mb-5" />
-            )}
+            <View className="mb-5" />
 
             <PrimaryButton
-              title={isSignUp ? "Create Account" : "Sign In"}
+              title={
+                isLoading
+                  ? "Please wait..."
+                  : isSignUp
+                    ? "Create Account"
+                    : "Sign In"
+              }
               onPress={handleSubmit}
             />
 
